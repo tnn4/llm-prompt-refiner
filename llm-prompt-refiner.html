@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector-Filter: Prompt Builder</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --panel-bg: #161b22;
+            --border-color: #30363d;
+            --text-color: #c9d1d9;
+            --accent-color: #58a6ff;
+            --input-bg: #0d1117;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .panel {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 20px;
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .optional-label {
+            font-size: 12px;
+            color: #8b949e;
+            font-weight: normal;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            box-sizing: border-box;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
+            padding: 10px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        textarea {
+            resize: vertical;
+            height: 80px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background-color: #21262d;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover {
+            background-color: #30363d;
+        }
+
+        button.primary {
+            background-color: #238636;
+            border-color: rgba(240,246,252,0.1);
+            color: #ffffff;
+        }
+
+        button.primary:hover {
+            background-color: #2ea043;
+        }
+
+        pre {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="panel">
+        <h2>Vector Mapping Inputs</h2>
+        <form id="filterForm" onsubmit="event.preventDefault(); generateFilter();">
+            <div class="form-group">
+                <label for="domain">Domain:</label>
+                <input type="text" id="domain" required>
+            </div>
+            <div class="form-group">
+                <label for="context">Context:</label>
+                <input type="text" id="context" required>
+            </div>
+            <div class="form-group">
+                <label for="variables">Variables <span class="optional-label">(Optional, comma-separated)</span>:</label>
+                <input type="text" id="variables" placeholder="e.g., Glutathione, Vitamin E">
+            </div>
+            <div class="form-group">
+                <label for="constraints">Output Constraints <span class="optional-label">(Optional)</span>:</label>
+                <input type="text" id="constraints" placeholder="e.g., Strict mechanics, no conversational filler">
+            </div>
+            <div class="form-group">
+                <label for="promptBody">Prompt Directive <span class="optional-label">(Optional)</span>:</label>
+                <textarea id="promptBody" placeholder="e.g., Explain the catalytic interaction of these variables"></textarea>
+            </div>
+            <div class="actions">
+                <button type="submit" class="primary">Generate Filter</button>
+                <button type="button" onclick="loadRandomPlaceholder()">🎲 Roll Random Seeds</button>
+                <button type="button" onclick="downloadTOML()">💾 Save to Library (.toml)</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>--- Final Vector Filter ---</h2>
+        <pre id="outputBlock">[Generated coordinates will appear here]</pre>
+        <button onclick="copyToClipboard()">📋 Copy Raw Prompt</button>
+    </div>
+</div>
+
+<script>
+    const knowledgeBase = {
+        subjects: [
+            { domain: "Organic Chemistry", context: "Stereoisomerism and chirality in synthetic pharmacology" },
+            { domain: "Linear Algebra", context: "Matrix transformations and Eigenvalues in 3D computer graphics" },
+            { domain: "Macroeconomics", context: "The mechanics of inflationary pressure and currency velocity" },
+            { domain: "Discrete Mathematics", context: "Graph theory applications in network routing protocols" },
+            { domain: "Quantum Physics", context: "Wave-particle duality and the observer effect in double-slit experiments" },
+            { domain: "Molecular Biology", context: "CRISPR-Cas9 gene editing and double-strand break repair mechanics" }
+        ]
+    };
+
+    function loadRandomPlaceholder() {
+        const subjects = knowledgeBase.subjects;
+        if (subjects && subjects.length > 0) {
+            const randomIndex = Math.floor(Math.random() * subjects.length);
+            const selection = subjects[randomIndex];
+            
+            document.getElementById('domain').placeholder = `e.g., ${selection.domain}`;
+            document.getElementById('context').placeholder = `e.g., ${selection.context}`;
+            
+            document.getElementById('domain').value = selection.domain;
+            document.getElementById('context').value = selection.context;
+        }
+    }
+
+    // Mirroring Option<T> pattern mapping for string layout generation
+    function generateFilter() {
+        const domain = document.getElementById('domain').value;
+        const context = document.getElementById('context').value;
+        
+        const variablesRaw = document.getElementById('variables').value;
+        const variables = variablesRaw.split(',')
+            .map(s => s.trim())
+            .filter(s => s.length > 0)
+            .join(', ');
+
+        const constraints = document.getElementById('constraints').value.trim();
+        const promptBody = document.getElementById('promptBody').value.trim();
+
+        // Build string pieces dynamically based on content availability
+        let pieces = [
+            `[Domain: ${domain}]`,
+            `[Context: ${context}]`
+        ];
+
+        if (variables.length > 0) pieces.push(`[Variables: ${variables}]`);
+        if (constraints.length > 0) pieces.push(`[Output Constraint: ${constraints}]`);
+        if (promptBody.length > 0) pieces.push(`[Prompt: ${promptBody}]`);
+
+        const structuredBlock = pieces.join('\n');
+        document.getElementById('outputBlock').textContent = structuredBlock;
+        return structuredBlock;
+    }
+
+    function copyToClipboard() {
+        const outputText = document.getElementById('outputBlock').textContent;
+        navigator.clipboard.writeText(outputText).then(() => {
+            alert('Vector Filter copied to clipboard.');
+        }).catch(err => {
+            console.error('Failed to copy text: ', err);
+        });
+    }
+
+    function downloadTOML() {
+        const domain = document.getElementById('domain').value || "";
+        const context = document.getElementById('context').value || "";
+        
+        const variablesRaw = document.getElementById('variables').value;
+        const variables = variablesRaw.split(',')
+            .map(s => s.trim())
+            .filter(s => s.length > 0);
+
+        const constraints = document.getElementById('constraints').value.trim();
+        const prompt_body = document.getElementById('promptBody').value.trim();
+
+        // Dynamically build TOML keys so empty optional configurations map properly
+        let tomlLines = [
+            `domain = "${domain.replace(/"/g, '\\"')}"`,
+            `context = "${context.replace(/"/g, '\\"')}"`
+        ];
+
+        if (variables.length > 0) {
+            tomlLines.push(`variables = [${variables.map(v => `"${v.replace(/"/g, '\\"')}"`).join(', ')}]`);
+        }
+        if (constraints.length > 0) {
+            tomlLines.push(`constraints = "${constraints.replace(/"/g, '\\"')}"`);
+        }
+        if (prompt_body.length > 0) {
+            tomlLines.push(`prompt_body = "${prompt_body.replace(/"/g, '\\"')}"`);
+        }
+
+        const tomlString = tomlLines.join('\n') + '\n';
+
+        const blob = new Blob([tomlString], { type: 'text/plain' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'filter_export.toml';
+        link.click();
+        URL.revokeObjectURL(link.href);
+    }
+
+    window.onload = function() {
+        loadRandomPlaceholder();
+        document.getElementById('domain').value = '';
+        document.getElementById('context').value = '';
+    };
+</script>
+
+</body>
+</html>
